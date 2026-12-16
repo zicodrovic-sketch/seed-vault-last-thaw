@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEED VAULT: LAST THAW — 12 Vaults, 168 Differences</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #0F172A; color: #E2E8F0; overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  /* ---------- HUD top bar ---------- */
+  #hud {
+    display: flex; align-items: center; gap: 14px; flex-wrap: nowrap;
+    padding: 6px 14px; min-height: 46px;
+    background: linear-gradient(180deg, #1E3A5F, #16294a);
+    border-bottom: 2px solid #059669;
+  }
+  #hud .brand { font-weight: 800; letter-spacing: .06em; font-size: 15px; white-space: nowrap; }
+  #hud .brand span { color: #BAE6FD; }
+  .stat { text-align: center; min-width: 74px; }
+  .stat b { display: block; font-size: 16px; line-height: 1.1; color: #fff; }
+  .stat i { font-style: normal; font-size: 9px; letter-spacing: .14em; color: #93C5FD; }
+  .stat.warn b { color: #F59E0B; }
+  .stat.danger b { color: #F87171; }
+  #thawWrap { flex: 1; min-width: 120px; }
+  #thawWrap i { font-style: normal; font-size: 9px; letter-spacing: .14em; color: #93C5FD; }
+  #thawBar { height: 10px; background: #0B1220; border: 1px solid #334155; border-radius: 5px; overflow: hidden; }
+  #thawFill { height: 100%; width: 0%; background: linear-gradient(90deg, #38BDF8, #F59E0B 70%, #EF4444); transition: width .45s ease; }
+  /* ---------- main split ---------- */
+  #stage { flex: 1; display: flex; min-height: 0; position: relative; }
+  #panels { flex: 1; display: flex; gap: 10px; padding: 10px; min-width: 0; }
+  .panel { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .panel h2 {
+    font-size: 11px; letter-spacing: .18em; text-align: center; padding: 3px 0 5px; color: #BAE6FD;
+  }
+  .panel h2 em { font-style: normal; color: #64748B; letter-spacing: .05em; }
+  .frame { flex: 1; position: relative; border: 2px solid #1E3A5F; border-radius: 8px; overflow: hidden; background: #0B1220; }
+  .frame.live { border-color: #059669; }
+  canvas.scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  /* ---------- sidebar ---------- */
+  #side {
+    width: 272px; flex: none; display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 12px 10px 2px; min-height: 0;
+  }
+  #vaultName { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.25; }
+  #vaultMeta { font-size: 11.5px; color: #93C5FD; line-height: 1.45; }
+  #banner {
+    display: none; background: #451A03; border: 1px solid #F59E0B; color: #FDE68A;
+    border-radius: 6px; padding: 6px 9px; font-size: 12px; font-weight: 700; line-height: 1.35;
+  }
+  #banner.show { display: block; }
+  #controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button {
+    background: #1E3A5F; color: #E2E8F0; border: 1px solid #2E5288; border-radius: 6px;
+    padding: 7px 6px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #274B7A; }
+  button.on { background: #059669; border-color: #34D399; color: #fff; }
+  button.primary { background: #059669; border-color: #34D399; color: #fff; font-size: 15px; padding: 11px 26px; }
+  button.primary:hover { background: #047857; }
+  #logHead { font-size: 10px; letter-spacing: .16em; color: #93C5FD; display: flex; justify-content: space-between; }
+  #log { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+  .logItem {
+    background: #16294a; border-left: 3px solid #059669; border-radius: 4px;
+    padding: 5px 8px; font-size: 11.5px; line-height: 1.4; color: #E2E8F0;
+  }
+  .logItem b { color: #6EE7B7; }
+  .logItem.bad { border-left-color: #EF4444; background: #2A1420; }
+  .logItem.bad b { color: #FCA5A5; }
+  #keys { font-size: 10.5px; color: #64748B; line-height: 1.5; }
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 5; display: none;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(8, 15, 30, .88);
+  }
+  .overlay.show { display: flex; }
+  .card {
+    max-width: 760px; width: 100%; max-height: 100%; overflow-y: auto; text-align: center;
+    background: linear-gradient(180deg, #16294a, #0F1E38);
+    border: 2px solid #1E3A5F; border-radius: 14px; padding: 22px 30px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55);
+  }
+  .card h1 { font-size: 40px; letter-spacing: .04em; color: #fff; line-height: 1.05; }
+  .card h1 span { color: #BAE6FD; }
+  .card h3 { font-size: 22px; color: #fff; margin-bottom: 6px; }
+  .scale { font-size: 19px; font-weight: 800; color: #6EE7B7; margin: 10px 0 4px; }
+  .rule { font-size: 15px; font-weight: 700; color: #F59E0B; margin-bottom: 12px; }
+  .card p { font-size: 13.5px; line-height: 1.6; color: #CBD5E1; margin-bottom: 12px; }
+  .statsGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .statsGrid div { background: #0B1220; border: 1px solid #1E3A5F; border-radius: 8px; padding: 9px 4px; }
+  .statsGrid b { display: block; font-size: 20px; color: #fff; }
+  .statsGrid i { font-style: normal; font-size: 9.5px; letter-spacing: .12em; color: #93C5FD; }
+  #mapGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .vaultCell {
+    background: #0B1220; border: 1px solid #1E3A5F; border-radius: 8px; padding: 9px 6px;
+    font-size: 11px; line-height: 1.4; color: #CBD5E1; cursor: pointer; text-align: left; font-weight: 600;
+  }
+  .vaultCell b { display: block; font-size: 12.5px; color: #fff; }
+  .vaultCell .st { color: #64748B; font-size: 10px; letter-spacing: .1em; }
+  .vaultCell.sealed { border-color: #059669; }
+  .vaultCell.sealed .st { color: #6EE7B7; }
+  .vaultCell.current { outline: 2px solid #F59E0B; }
+  @media (max-width: 900px) {
+    #side { width: 210px; }
+    .stat { min-width: 56px; }
+    #hud .brand { display: none; }
+    .card h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">SEED VAULT <span>LAST THAW</span></div>
+    <div class="stat"><b id="hudVault">01/12</b><i>VAULT</i></div>
+    <div class="stat"><b id="hudFound">00/14</b><i>FOUND</i></div>
+    <div class="stat" id="hudThawStat"><b id="hudThaw">84 min</b><i>TO MELTDOWN</i></div>
+    <div id="thawWrap"><i>THAW CLOCK — WRONG CLICK +7 MIN · HINT +3 MIN</i>
+      <div id="thawBar"><div id="thawFill"></div></div></div>
+    <div class="stat"><b id="hudScore">0</b><i>SCORE</i></div>
+    <div class="stat"><b id="hudCombo">x1</b><i>COMBO</i></div>
+    <div class="stat"><b id="hudTime">0:00</b><i>SHIFT</i></div>
+  </header>
+  <div id="stage">
+    <section id="panels">
+      <div class="panel"><h2>ARCHIVE PANEL <em>— as recorded at −18°C</em></h2>
+        <div class="frame"><canvas class="scene" id="cvLeft"></canvas></div></div>
+      <div class="panel"><h2>LIVE PANEL <em>— after the thaw anomaly</em></h2>
+        <div class="frame live"><canvas class="scene" id="cvRight"></canvas></div></div>
+    </section>
+    <aside id="side">
+      <div>
+        <div id="vaultName">Vault 01</div>
+        <div id="vaultMeta"></div>
+      </div>
+      <div id="banner"></div>
+      <div id="controls">
+        <button id="btnHint" type="button">Hint (+3 min) [H]</button>
+        <button id="btnBlink" type="button">Blink-compare [B]</button>
+        <button id="btnLoupe" type="button">Loupe 2x [L]</button>
+        <button id="btnMap" type="button">Vault map</button>
+        <button id="btnSound" type="button">Sound: on</button>
+        <button id="btnHum" type="button">Vault hum</button>
+      </div>
+      <div id="logHead"><span>KEEPER'S LOG</span><span id="unfound">14 still unfound</span></div>
+      <div id="log"></div>
+      <div id="keys">Click either panel. Arrows move crosshair, Enter clicks.
+        H hint · B blink · L loupe · N next vault when sealed.</div>
+    </aside>
+    <div class="overlay" id="ovTitle"><div class="card">
+      <h1>SEED VAULT<br><span>LAST THAW</span></h1>
+      <div class="scale">12 Vaults · 168 Differences</div>
+      <div class="rule">Wrong click = 7 minutes closer to meltdown.</div>
+      <p>You are the night keeper of an arctic seed vault. A thaw anomaly has
+        quietly rewritten the duplicate archive panels — jars swapped, gauges
+        lying, tags flipped. Compare the ARCHIVE panel with the LIVE panel,
+        find all 14 alterations in each of the 12 vaults, and seal them before
+        the thaw clock runs out. A hint costs 3 minutes. At zero, the vault melts.</p>
+      <button class="primary" id="btnStart" type="button">Begin the night shift</button>
+      <p style="margin-top:12px;font-size:11.5px;color:#64748B">
+        Blink-compare and a 2x loupe are on your belt. Keyboard: arrows + Enter, H, B, L, N.</p>
+    </div></div>
+    <div class="overlay" id="ovMap"><div class="card">
+      <h3>Vault Map — <span id="mapCount">0 of 12 sealed</span></h3>
+      <p style="margin-bottom:0">Every vault hides 14 alterations. Sealed vaults stay sealed;
+        you may re-enter any vault, but its thaw clock restarts at 84 minutes.</p>
+      <div id="mapGrid"></div>
+      <button class="primary" id="btnMapClose" type="button">Back to the panels</button>
+    </div></div>
+    <div class="overlay" id="ovReport"><div class="card" id="reportCard"></div></div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
